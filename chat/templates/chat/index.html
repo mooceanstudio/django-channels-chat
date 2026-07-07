@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Channels Chat &mdash; Live Demo</title>
+  <style>
+    :root {
+      --bg: #0f1220; --panel: #171a2b; --panel-2: #1f2338;
+      --line: #2a2f4a; --text: #e7e9f5; --muted: #9aa0c0;
+      --accent: #6c8cff; --accent-2: #37e0a8; --danger: #ff6b81;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); height: 100vh; overflow: hidden;
+    }
+    .app { display: grid; grid-template-columns: 240px 1fr 200px; height: 100vh; }
+    .sidebar, .presence { background: var(--panel); border-right: 1px solid var(--line);
+      padding: 16px; overflow-y: auto; }
+    .presence { border-right: none; border-left: 1px solid var(--line); }
+    h1 { font-size: 15px; letter-spacing: .3px; margin: 0 0 14px; color: var(--muted);
+      text-transform: uppercase; }
+    .brand { display:flex; align-items:center; gap:8px; margin-bottom:20px; }
+    .dot { width:10px; height:10px; border-radius:50%; background:var(--accent-2);
+      box-shadow:0 0 10px var(--accent-2); }
+    .brand strong { font-size: 16px; }
+    .room {
+      display: flex; justify-content: space-between; align-items:center;
+      padding: 9px 11px; border-radius: 8px; cursor: pointer; margin-bottom: 4px;
+      color: var(--muted); font-size: 14px; transition: background .12s, color .12s;
+    }
+    .room:hover { background: var(--panel-2); color: var(--text); }
+    .room.active { background: var(--accent); color: #fff; }
+    .room .cnt { font-size: 11px; opacity: .7; }
+    .main { display: flex; flex-direction: column; min-width: 0; }
+    .topbar { padding: 14px 20px; border-bottom: 1px solid var(--line);
+      display:flex; align-items:center; justify-content:space-between; }
+    .topbar .title { font-weight: 600; }
+    .topbar .topic { color: var(--muted); font-size: 13px; }
+    .status { font-size: 12px; padding: 3px 9px; border-radius: 20px;
+      background: var(--panel-2); color: var(--muted); }
+    .status.on { color: var(--accent-2); }
+    .status.off { color: var(--danger); }
+    .messages { flex: 1; overflow-y: auto; padding: 18px 20px; display:flex;
+      flex-direction: column; gap: 12px; }
+    .msg { max-width: 70%; }
+    .msg .meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .msg .bubble { background: var(--panel-2); padding: 9px 13px; border-radius: 12px;
+      border-top-left-radius: 3px; line-height: 1.45; word-wrap: break-word; }
+    .msg.mine { align-self: flex-end; text-align: right; }
+    .msg.mine .bubble { background: var(--accent); color:#fff;
+      border-top-left-radius: 12px; border-top-right-radius: 3px; }
+    .sys { align-self: center; font-size: 12px; color: var(--muted);
+      background: var(--panel); padding: 4px 12px; border-radius: 20px; }
+    .typing { height: 18px; padding: 0 20px 6px; color: var(--muted);
+      font-size: 12px; font-style: italic; }
+    .composer { display: flex; gap: 10px; padding: 14px 20px;
+      border-top: 1px solid var(--line); }
+    input, button { font: inherit; }
+    .composer input { flex: 1; background: var(--panel-2); border: 1px solid var(--line);
+      color: var(--text); padding: 11px 14px; border-radius: 10px; outline: none; }
+    .composer input:focus { border-color: var(--accent); }
+    .composer button { background: var(--accent); color:#fff; border:none;
+      padding: 0 20px; border-radius: 10px; cursor: pointer; font-weight: 600; }
+    .composer button:disabled { opacity: .5; cursor: not-allowed; }
+    .name-row { margin-bottom: 18px; }
+    .name-row label { display:block; font-size:11px; color:var(--muted);
+      text-transform:uppercase; margin-bottom:6px; }
+    .name-row input { width:100%; background: var(--panel-2); border:1px solid var(--line);
+      color:var(--text); padding:8px 10px; border-radius:8px; outline:none; }
+    .member { display:flex; align-items:center; gap:8px; padding:6px 4px;
+      font-size:14px; color:var(--text); }
+    .member .pdot { width:8px; height:8px; border-radius:50%; background:var(--accent-2); }
+    .count { color: var(--muted); font-size: 12px; margin-left:4px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><span class="dot"></span><strong>Channels Chat</strong></div>
+      <div class="name-row">
+        <label for="name">Display name</label>
+        <input id="name" placeholder="guest" maxlength="80" />
+      </div>
+      <h1>Rooms</h1>
+      <div id="rooms">
+        {% for room in rooms %}
+        <div class="room" data-slug="{{ room.slug }}" data-name="{{ room.name }}"
+             data-topic="{{ room.topic }}">
+          <span># {{ room.name }}</span>
+          <span class="cnt">{{ room.message_count }}</span>
+        </div>
+        {% empty %}
+        <p style="color:var(--muted);font-size:13px">No rooms yet. Run
+          <code>seed_rooms</code>.</p>
+        {% endfor %}
+      </div>
+    </aside>
+
+    <section class="main">
+      <div class="topbar">
+        <div>
+          <div class="title" id="room-title"># select a room</div>
+          <div class="topic" id="room-topic"></div>
+        </div>
+        <div class="status off" id="status">disconnected</div>
+      </div>
+      <div class="messages" id="messages"></div>
+      <div class="typing" id="typing"></div>
+      <div class="composer">
+        <input id="input" placeholder="Message&hellip;" maxlength="2000" disabled
+               autocomplete="off" />
+        <button id="send" disabled>Send</button>
+      </div>
+    </section>
+
+    <aside class="presence">
+      <h1>Online <span class="count" id="online-count">0</span></h1>
+      <div id="members"></div>
+    </aside>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const messagesEl = $("messages"), membersEl = $("members");
+    const statusEl = $("status"), typingEl = $("typing");
+    const inputEl = $("input"), sendBtn = $("send"), nameEl = $("name");
+
+    let socket = null, activeSlug = null, typingTimer = null;
+    let myName = localStorage.getItem("chat.name") || "";
+    nameEl.value = myName;
+
+    nameEl.addEventListener("change", () => {
+      myName = nameEl.value.trim();
+      localStorage.setItem("chat.name", myName);
+      if (activeSlug) join(activeSlug); // reconnect under new identity
+    });
+
+    function wsUrl(slug) {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const q = myName ? "?username=" + encodeURIComponent(myName) : "";
+      return `${proto}://${location.host}/ws/chat/${slug}/${q}`;
+    }
+
+    function setStatus(text, cls) {
+      statusEl.textContent = text;
+      statusEl.className = "status " + cls;
+    }
+
+    function addMessage(author, content, when) {
+      const mine = author === (myName || currentGuest);
+      const el = document.createElement("div");
+      el.className = "msg" + (mine ? " mine" : "");
+      const t = when ? new Date(when).toLocaleTimeString([], {
+        hour: "2-digit", minute: "2-digit" }) : "";
+      el.innerHTML = `<div class="meta"></div><div class="bubble"></div>`;
+      el.querySelector(".meta").textContent = `${author} · ${t}`;
+      el.querySelector(".bubble").textContent = content;
+      messagesEl.appendChild(el);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function addSystem(text) {
+      const el = document.createElement("div");
+      el.className = "sys";
+      el.textContent = text;
+      messagesEl.appendChild(el);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function renderMembers(members, count) {
+      membersEl.innerHTML = "";
+      (members || []).forEach((m) => {
+        const el = document.createElement("div");
+        el.className = "member";
+        el.innerHTML = `<span class="pdot"></span>`;
+        el.appendChild(document.createTextNode(m));
+        membersEl.appendChild(el);
+      });
+      $("online-count").textContent = count != null ? count : (members || []).length;
+    }
+
+    let currentGuest = "";
+
+    function join(slug) {
+      if (socket) { socket.onclose = null; socket.close(); }
+      messagesEl.innerHTML = "";
+      renderMembers([], 0);
+      typingEl.textContent = "";
+      activeSlug = slug;
+      setStatus("connecting…", "");
+      socket = new WebSocket(wsUrl(slug));
+
+      socket.onopen = () => {
+        setStatus("connected", "on");
+        inputEl.disabled = false; sendBtn.disabled = false; inputEl.focus();
+      };
+      socket.onclose = (e) => {
+        setStatus(e.code === 4404 ? "room not found" : "disconnected", "off");
+        inputEl.disabled = true; sendBtn.disabled = true;
+      };
+      socket.onmessage = (e) => {
+        const d = JSON.parse(e.data);
+        switch (d.type) {
+          case "history":
+            d.messages.forEach((m) => addMessage(m.author, m.content, m.created_at));
+            if (!d.messages.length) addSystem("No messages yet — say hello!");
+            break;
+          case "chat.message":
+            addMessage(d.author, d.content, d.created_at); break;
+          case "presence.state":
+            renderMembers(d.members, d.count); break;
+          case "presence.join":
+            renderMembers(d.members, d.count); addSystem(`${d.user} joined`); break;
+          case "presence.leave":
+            renderMembers(d.members, d.count); addSystem(`${d.user} left`); break;
+          case "typing":
+            typingEl.textContent = d.state === "start"
+              ? `${d.user} is typing…` : ""; break;
+          case "error":
+            addSystem("⚠ " + d.detail); break;
+        }
+      };
+    }
+
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { send(); return; }
+      if (socket && socket.readyState === 1) {
+        socket.send(JSON.stringify({ type: "typing", state: "start" }));
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(() => {
+          socket.send(JSON.stringify({ type: "typing", state: "stop" }));
+        }, 1200);
+      }
+    });
+
+    function send() {
+      const text = inputEl.value.trim();
+      if (!text || !socket || socket.readyState !== 1) return;
+      socket.send(JSON.stringify({ type: "chat.message", content: text }));
+      socket.send(JSON.stringify({ type: "typing", state: "stop" }));
+      inputEl.value = "";
+    }
+    sendBtn.addEventListener("click", send);
+
+    document.querySelectorAll(".room").forEach((el) => {
+      el.addEventListener("click", () => {
+        document.querySelectorAll(".room").forEach((r) => r.classList.remove("active"));
+        el.classList.add("active");
+        $("room-title").textContent = "# " + el.dataset.name;
+        $("room-topic").textContent = el.dataset.topic || "";
+        currentGuest = myName;
+        join(el.dataset.slug);
+      });
+    });
+
+    // Auto-select the first room for a friction-free demo.
+    const first = document.querySelector(".room");
+    if (first) first.click();
+  })();
+  </script>
+</body>
+</html>
