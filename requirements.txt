@@ -1,0 +1,9 @@
+# Runtime dependencies. Pinned for reproducible installs.
+Django==6.0.6
+channels==4.3.2
+daphne==4.2.1
+djangorestframework==3.16.1
+
+# Production channel layer (uncomment to enable Redis-backed broadcast /
+# cross-process presence). Requires a reachable Redis instance via REDIS_URL.
+# channels-redis==4.3.0

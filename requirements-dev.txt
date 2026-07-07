@@ -1,0 +1,6 @@
+# Development & test dependencies (installs runtime deps too).
+-r requirements.txt
+
+pytest==8.4.1
+pytest-django==4.11.1
+pytest-asyncio==1.2.0
